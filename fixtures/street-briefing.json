@@ -1,0 +1,201 @@
+[
+  {
+    "action": "submit-street-inspection",
+    "data": {
+      "form_id": "north-form-1",
+      "street": "北街",
+      "observed_at": 1796846400,
+      "inspector": "值班员-甲",
+      "anomalies": [
+        {"anomaly_id": "north-tactile-material-1", "rule": "material_reconciliation",
+         "subject": "north-map-tile-1", "residual": 1,
+         "evidence": {"declared_material": "resin", "measured_material": "rubber"}}
+      ]
+    },
+    "expect": {"needs_repair": true, "street_open_anomalies": 1, "revision": 1, "replayed": false}
+  },
+  {
+    "action": "submit-street-inspection",
+    "data": {
+      "form_id": "south-form-1",
+      "street": "南街",
+      "observed_at": 1796846410,
+      "inspector": "值班员-乙",
+      "anomalies": [
+        {"anomaly_id": "south-tactile-material-1", "rule": "material_reconciliation",
+         "subject": "south-map-tile-1", "residual": 1,
+         "evidence": {"declared_material": "resin", "measured_material": "rubber"}}
+      ]
+    },
+    "expect": {"needs_repair": true, "street_open_anomalies": 1, "revision": 1}
+  },
+  {
+    "action": "submit-street-inspection",
+    "data": {
+      "form_id": "west-form-1",
+      "street": "西街",
+      "observed_at": 1796846420,
+      "inspector": "值班员-甲",
+      "anomalies": []
+    },
+    "expect": {"needs_repair": false, "street_open_anomalies": 0}
+  },
+  {
+    "action": "street-inventory-summary",
+    "data": {},
+    "expect": {"total_open_anomalies": 2, "streets_with_repair": 2, "street_count": 3}
+  },
+  {
+    "action": "street-inventory-summary",
+    "data": {"street": "西街"},
+    "expect": {"total_open_anomalies": 2, "scope_street": "西街"}
+  },
+  {
+    "action": "submit-street-inspection",
+    "data": {
+      "form_id": "west-form-1",
+      "street": "西街",
+      "observed_at": 1796846420,
+      "anomalies": []
+    },
+    "expect": {"replayed": true, "street_open_anomalies": 0}
+  },
+  {
+    "action": "submit-street-inspection",
+    "data": {
+      "form_id": "west-form-2",
+      "street": "西街",
+      "revision": 2,
+      "observed_at": 1796846430,
+      "anomalies": []
+    },
+    "expect": {"replayed": false, "street_open_anomalies": 0}
+  },
+  {
+    "action": "street-inventory-summary",
+    "data": {},
+    "expect": {"total_open_anomalies": 2, "streets_with_repair": 2}
+  },
+  {
+    "action": "issue-street-briefing",
+    "data": {
+      "signing_key": "demo-morning-ab",
+      "issuer": "早报值班员",
+      "cutoff_at": 1796846400,
+      "kind": "regular",
+      "street_states": {"甲": 1, "乙": 0, "丙": 1, "丁": 0},
+      "districts": [
+        {"district": "甲乙早报片区", "streets": ["甲", "乙"]}
+      ]
+    },
+    "expect": {"issue_no": 1, "ranges": {"甲乙早报片区": [1, 1]}}
+  },
+  {
+    "action": "issue-street-briefing",
+    "data": {
+      "signing_key": "demo-night-material-supplement",
+      "issuer": "联合值班室",
+      "cutoff_at": 1796846400,
+      "kind": "supplement",
+      "street_states": {"甲": 1, "乙": 0, "丙": 1, "丁": 0},
+      "districts": [
+        {"district": "夜班甲丁巡查", "streets": ["甲", "丁"]},
+        {"district": "材料站乙丙丁备料", "streets": ["乙", "丙", "丁"]}
+      ]
+    },
+    "expect": {
+      "issue_no": 2,
+      "ranges": {"夜班甲丁巡查": [1, 1], "材料站乙丙丁备料": [1, 2]}
+    }
+  },
+  {
+    "action": "issue-street-briefing",
+    "data": {
+      "signing_key": "demo-night-material-supplement",
+      "issuer": "联合值班室",
+      "cutoff_at": 1796846400,
+      "kind": "supplement",
+      "street_states": {"甲": 1, "乙": 0, "丙": 1, "丁": 0},
+      "districts": [
+        {"district": "夜班甲丁巡查", "streets": ["甲", "丁"]},
+        {"district": "材料站乙丙丁备料", "streets": ["乙", "丙", "丁"]}
+      ]
+    },
+    "expect": {"issue_no": 2, "replayed": true}
+  },
+  {
+    "action": "read-street-briefing",
+    "data": {"issue_no": 2},
+    "expect": {
+      "issue_no": 2,
+      "ranges": {"夜班甲丁巡查": [1, 1], "材料站乙丙丁备料": [1, 2]}
+    }
+  },
+  {
+    "action": "list-street-briefings",
+    "data": {"limit": 10},
+    "expect": {"total_issues": 2, "count": 2}
+  },
+  {
+    "action": "issue-street-briefing",
+    "data": {
+      "signing_key": "demo-period-1-three-streets",
+      "issuer": "北街南街西街值班员",
+      "cutoff_at": 1796846500,
+      "districts": [
+        {"district": "三街联合片区", "streets": ["北街", "南街", "西街"]}
+      ]
+    },
+    "expect": {"issue_no": 3, "ranges": {"三街联合片区": [2, 2]},
+               "true_counts": {"三街联合片区": 2}}
+  },
+  {
+    "action": "submit-street-inspection",
+    "data": {
+      "form_id": "west-late-recheck",
+      "street": "西街",
+      "revision": 3,
+      "observed_at": 1796850000,
+      "inspector": "复查员",
+      "anomalies": [
+        {"anomaly_id": "west-tactile-material-1", "rule": "material_reconciliation",
+         "subject": "west-map-tile-1", "residual": 1}
+      ]
+    },
+    "expect": {"needs_repair": true, "street_open_anomalies": 1}
+  },
+  {
+    "action": "read-street-briefing",
+    "data": {"issue_no": 3},
+    "expect": {"issue_no": 3, "ranges": {"三街联合片区": [2, 2]}}
+  },
+  {
+    "action": "inspect-street-briefing",
+    "data": {"issue_no": 3},
+    "expect": {"issue_no": 3, "true_counts": {"三街联合片区": 2}}
+  },
+  {
+    "action": "issue-street-briefing",
+    "data": {
+      "signing_key": "demo-period-2-reinspect-west",
+      "issuer": "值班员",
+      "cutoff_at": 1796932900,
+      "reinspected": ["西街"],
+      "districts": [
+        {"district": "三街联合片区", "streets": ["北街", "南街", "西街"]}
+      ]
+    },
+    "expect": {"issue_no": 4, "ranges": {"三街联合片区": [2, 3]},
+               "true_counts": {"三街联合片区": 3}}
+  },
+  {
+    "action": "read-street-briefing",
+    "data": {"issue_no": 4},
+    "expect": {"issue_no": 4, "ranges": {"三街联合片区": [2, 3]}}
+  },
+  {
+    "action": "read-street-briefing",
+    "data": {"issue_no": 99},
+    "error": 404
+  }
+]

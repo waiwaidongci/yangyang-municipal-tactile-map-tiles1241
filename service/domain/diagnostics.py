@@ -128,15 +128,59 @@ def drift(db, data):
 
 
 def open_by_inventory(db, data):
-    inputs.fields(data, (), ("inventory_version", "limit"))
+    inputs.fields(data, (), ("inventory_version", "limit", "stream", "street"))
     limit = inputs.number(data.get("limit", 30), "limit", 1, 100)
-    version = inputs.number(data.get("inventory_version", inputs.active(db)["version"]), "inventory_version", 1, 2**62)
-    current = observations.streams(db, {"limit": limit, "inventory_version": version})["streams"]
+    version = inputs.number(data.get("inventory_version", inputs.active(db)["version"]),
+                            "inventory_version", 1, 2**62)
+    stream_filter = data.get("stream", data.get("street"))
+    if stream_filter is not None:
+        stream_filter = inputs.token(stream_filter, "stream")
+
+    # The rollup must cover EVERY latest stream of this inventory version; the
+    # display limit only paginates the returned per-stream list.  Scoping to a
+    # single street/stream never narrows the inventory-wide grand total.
+    rows = db.execute("""
+        SELECT f.stream AS stream, f.revision AS revision, r.results AS results
+        FROM measurement_frames f
+        JOIN (
+            SELECT stream, MAX(revision) AS revision
+            FROM measurement_frames
+            WHERE inventory_version=?
+            GROUP BY stream
+        ) latest ON latest.stream = f.stream AND latest.revision = f.revision
+        LEFT JOIN invariant_reports r
+            ON r.stream = f.stream AND r.revision = f.revision
+        WHERE f.inventory_version=?
+        ORDER BY f.at DESC, f.stream
+    """, (version, version)).fetchall()
+
     active = []
-    for frame in current:
-        report = get(db, frame["stream"], frame["revision"])
-        if report["incident_count"]:
-            active.append({"stream": frame["stream"], "revision": frame["revision"],
-                           "by_rule": report["counts_by_rule"], "incident_count": report["incident_count"]})
-    return {"inventory_version": version, "streams_with_incidents": active,
-            "total_open_incidents": sum(report["incident_count"] for report in active)}
+    total_open = 0
+    for row in rows:
+        if row["results"] is None:
+            continue
+        report = json.loads(row["results"])
+        count = int(report.get("incident_count", 0))
+        total_open += count
+        if count:
+            active.append({"stream": row["stream"], "revision": row["revision"],
+                           "by_rule": report.get("counts_by_rule", {}),
+                           "incident_count": count})
+    active.sort(key=lambda item: (-item["incident_count"], item["stream"]))
+
+    scoped = None
+    if stream_filter is not None:
+        match = next((item for item in active if item["stream"] == stream_filter), None)
+        scoped = {"stream": stream_filter,
+                  "open_incidents": match["incident_count"] if match else 0,
+                  "known": any(row["stream"] == stream_filter for row in rows)}
+
+    result = {"inventory_version": version,
+              "streams_with_incidents": active[:limit],
+              "total_open_incidents": total_open,
+              "total_streams": len(rows),
+              "returned_streams": min(len(active), limit),
+              "limit": limit}
+    if scoped is not None:
+        result["stream_scope"] = scoped
+    return result

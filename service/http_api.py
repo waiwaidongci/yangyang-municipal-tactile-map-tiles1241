@@ -84,6 +84,24 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError as exc:
                 raise ServiceError(400, "invalid_limit", "Use one limit between 1 and 100") from exc
             return 200, {"events": app.recent_actions(limit)}
+        if target.path == "/v1/briefings":
+            try:
+                values = parse_qs(target.query, max_num_fields=4, keep_blank_values=True)
+                if set(values) - {"limit"} or len(values.get("limit", [])) > 1:
+                    raise ValueError("unexpected query")
+                limit = int(values.get("limit", ["25"])[0])
+                if not 1 <= limit <= 100:
+                    raise ValueError("out of range")
+            except ValueError as exc:
+                raise ServiceError(400, "invalid_limit", "Use one limit between 1 and 100") from exc
+            result, _ = app.dispatch("list-street-briefings", {"limit": limit})
+            return 200, result
+        if target.path.startswith("/v1/briefings/"):
+            raw_number = unquote(target.path[len("/v1/briefings/"):])
+            if not raw_number or "/" in raw_number or not raw_number.isdigit():
+                raise ServiceError(404, "not_found", "Unknown endpoint")
+            result, _ = app.dispatch("read-street-briefing", {"issue_no": int(raw_number)})
+            return 200, result
         raise ServiceError(404, "not_found", "Unknown endpoint")
 
     def post_route(self):

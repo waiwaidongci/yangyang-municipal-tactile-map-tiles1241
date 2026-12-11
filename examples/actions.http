@@ -163,3 +163,130 @@ Content-Type: application/json
   "scale": 250,
   "material": "resin"
 }
+
+###
+# ===========================================================================
+# 街道库存异常汇总与联合值班室简报（详见 docs/STREET-BRIEFING.md）
+# ===========================================================================
+
+# 北街巡检单：一宗触觉地图片材质异常
+POST {{base}}/v1/actions/submit-street-inspection
+Content-Type: application/json
+
+{
+  "form_id": "north-form-1",
+  "street": "北街",
+  "observed_at": 1796846400,
+  "anomalies": [
+    {"anomaly_id": "north-material-1", "rule": "material_reconciliation", "residual": 1}
+  ]
+}
+
+###
+
+# 南街巡检单：一宗材质异常
+POST {{base}}/v1/actions/submit-street-inspection
+Content-Type: application/json
+
+{
+  "form_id": "south-form-1",
+  "street": "南街",
+  "observed_at": 1796846410,
+  "anomalies": [
+    {"anomaly_id": "south-material-1", "rule": "material_reconciliation", "residual": 1}
+  ]
+}
+
+###
+
+# 西街巡检单：正常（重复提交同一 form_id 会幂等重放）
+POST {{base}}/v1/actions/submit-street-inspection
+Content-Type: application/json
+
+{
+  "form_id": "west-form-1",
+  "street": "西街",
+  "observed_at": 1796846420,
+  "anomalies": []
+}
+
+###
+
+# 内部汇总：即使带 street=西街（只看一条街），total_open_anomalies 仍是版本总数 2
+POST {{base}}/v1/actions/street-inventory-summary
+Content-Type: application/json
+
+{
+  "street": "西街"
+}
+
+###
+
+# 甲乙丙丁算例：早报已刊 {甲,乙}=1（同一截单时刻）
+POST {{base}}/v1/actions/issue-street-briefing
+Content-Type: application/json
+Idempotency-Key: morning-ab
+
+{
+  "signing_key": "morning-ab",
+  "issuer": "早报值班员",
+  "cutoff_at": 1796846400,
+  "street_states": {"甲": 1, "乙": 0, "丙": 1, "丁": 0},
+  "districts": [
+    {"district": "甲乙片区", "streets": ["甲", "乙"]}
+  ]
+}
+
+###
+
+# 同截单增刊：夜班 {甲,丁} 拿准数 [1,1]；材料站 {乙,丙,丁} 最窄 [1,2]，按上限 2 备料
+POST {{base}}/v1/actions/issue-street-briefing
+Content-Type: application/json
+Idempotency-Key: night-material-supp
+
+{
+  "signing_key": "night-material-supp",
+  "issuer": "联合值班室",
+  "cutoff_at": 1796846400,
+  "kind": "supplement",
+  "street_states": {"甲": 1, "乙": 0, "丙": 1, "丁": 0},
+  "districts": [
+    {"district": "夜班甲丁", "streets": ["甲", "丁"]},
+    {"district": "材料站乙丙丁", "streets": ["乙", "丙", "丁"]}
+  ]
+}
+
+###
+
+# 凭刊号公开回读（材料站按该期 upper_bound 领料）
+POST {{base}}/v1/actions/read-street-briefing
+Content-Type: application/json
+
+{
+  "issue_no": 2
+}
+
+###
+
+# 刊期列表
+POST {{base}}/v1/actions/list-street-briefings
+Content-Type: application/json
+
+{
+  "limit": 25
+}
+
+###
+
+# 落库前预演区间（不新增刊期）
+POST {{base}}/v1/actions/plan-street-briefing
+Content-Type: application/json
+
+{
+  "issuer": "值班员",
+  "cutoff_at": 1796846500,
+  "districts": [
+    {"district": "三街片区", "streets": ["北街", "南街", "西街"]}
+  ]
+}
+
